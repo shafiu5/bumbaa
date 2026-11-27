@@ -17,6 +17,7 @@ import { createClient } from '@/lib/supabase/client'
 import { lastNMonthsRange } from '@/lib/dateRange'
 import DateRangeFilter from '@/components/DateRangeFilter'
 import { SkeletonChart, SkeletonHeader, SkeletonList } from '@/components/Skeleton'
+import { useLiveRefresh } from '@/lib/useLiveRefresh'
 import { computeFifoCosts, type DeliveryForCosting, type EntryForCosting } from '@/lib/fifoCost'
 import type { Location, Vessel } from '@/lib/types'
 
@@ -56,9 +57,12 @@ export default function VesselDetailPage() {
   const [chartFrom, setChartFrom] = useState(() => lastNMonthsRange(6).from)
   const [chartTo, setChartTo] = useState(() => lastNMonthsRange(6).to)
 
-  async function load() {
-    setLoading(true)
-    setLoadError(null)
+  // `silent` = background refresh from a live update: no skeleton or error banner.
+  async function load(silent = false) {
+    if (!silent) {
+      setLoading(true)
+      setLoadError(null)
+    }
     try {
       const [vesselRes, entriesRes, locationsRes] = await Promise.all([
         supabase.from('vessels').select('*').eq('id', id).maybeSingle(),
@@ -106,11 +110,15 @@ export default function VesselDetailPage() {
         setEntryCosts(new Map())
       }
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Failed to load this vessel.')
+      if (!silent) setLoadError(err instanceof Error ? err.message : 'Failed to load this vessel.')
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
+
+  useLiveRefresh(['fuel_entries', 'deliveries', 'locations', 'vessels'], () => {
+    if (id) load(true)
+  })
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time data fetch
@@ -185,7 +193,7 @@ export default function VesselDetailPage() {
       <main className="max-w-2xl mx-auto px-4 py-6">
         <div className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 p-4 space-y-2">
           <p className="text-sm text-red-600 dark:text-red-400">{loadError}</p>
-          <button onClick={load} className="text-sm font-medium text-sky-600 dark:text-sky-400">
+          <button onClick={() => load()} className="text-sm font-medium text-sky-600 dark:text-sky-400">
             Retry
           </button>
         </div>

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Plus, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { SkeletonList } from '@/components/Skeleton'
+import { useLiveRefresh } from '@/lib/useLiveRefresh'
 import type { VesselUsage } from '@/lib/types'
 
 export default function VesselsPage() {
@@ -22,19 +23,24 @@ export default function VesselsPage() {
     load()
   }, [])
 
-  async function load() {
-    setLoading(true)
-    setLoadError(null)
+  // `silent` = background refresh from a live update: no skeleton or error banner.
+  async function load(silent = false) {
+    if (!silent) {
+      setLoading(true)
+      setLoadError(null)
+    }
     try {
       const { data, error } = await supabase.from('vessel_usage').select('*').order('name')
       if (error) throw error
       setVessels((data as VesselUsage[]) ?? [])
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Failed to load vessels.')
+      if (!silent) setLoadError(err instanceof Error ? err.message : 'Failed to load vessels.')
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
+
+  useLiveRefresh(['vessels', 'fuel_entries'], () => load(true))
 
   async function addVessel(e: FormEvent) {
     e.preventDefault()
@@ -99,7 +105,7 @@ export default function VesselsPage() {
       ) : loadError ? (
         <div className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 p-4 space-y-2">
           <p className="text-sm text-red-600 dark:text-red-400">{loadError}</p>
-          <button onClick={load} className="text-sm font-medium text-sky-600 dark:text-sky-400">
+          <button onClick={() => load()} className="text-sm font-medium text-sky-600 dark:text-sky-400">
             Retry
           </button>
         </div>

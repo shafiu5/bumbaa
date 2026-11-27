@@ -19,6 +19,7 @@ import { currentMonthRange } from '@/lib/dateRange'
 import DateRangeFilter from '@/components/DateRangeFilter'
 import { Skeleton, SkeletonChart, SkeletonHeader, SkeletonList } from '@/components/Skeleton'
 import { computeFifoCosts } from '@/lib/fifoCost'
+import { useLiveRefresh } from '@/lib/useLiveRefresh'
 import type { Location } from '@/lib/types'
 
 type DeliveryRow = {
@@ -101,9 +102,13 @@ export default function LocationDetailPage() {
     if (id) load()
   }, [id])
 
-  async function load() {
-    setLoading(true)
-    setLoadError(null)
+  // `silent` = background refresh from a live update: no skeleton, no error
+  // banner, and the threshold input is left alone so typing isn't clobbered.
+  async function load(silent = false) {
+    if (!silent) {
+      setLoading(true)
+      setLoadError(null)
+    }
     try {
       const [locationRes, deliveriesRes, entriesRes, adjustmentsRes] = await Promise.all([
         supabase.from('locations').select('*').eq('id', id).maybeSingle(),
@@ -129,16 +134,20 @@ export default function LocationDetailPage() {
       if (adjustmentsRes.error) throw adjustmentsRes.error
       const loadedLocation = locationRes.data as Location | null
       setLocation(loadedLocation)
-      setThresholdInput(loadedLocation?.low_stock_threshold?.toString() ?? '')
+      if (!silent) setThresholdInput(loadedLocation?.low_stock_threshold?.toString() ?? '')
       setDeliveries((deliveriesRes.data as DeliveryRow[]) ?? [])
       setEntries((entriesRes.data as unknown as EntryRow[]) ?? [])
       setAdjustments((adjustmentsRes.data as AdjustmentRow[]) ?? [])
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Failed to load this location.')
+      if (!silent) setLoadError(err instanceof Error ? err.message : 'Failed to load this location.')
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
+
+  useLiveRefresh(['deliveries', 'fuel_entries', 'adjustments', 'locations', 'vessels'], () => {
+    if (id) load(true)
+  })
 
   async function saveThreshold(e: FormEvent) {
     e.preventDefault()
@@ -382,7 +391,7 @@ export default function LocationDetailPage() {
       <main className="max-w-2xl mx-auto px-4 py-6">
         <div className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 p-4 space-y-2">
           <p className="text-sm text-red-600 dark:text-red-400">{loadError}</p>
-          <button onClick={load} className="text-sm font-medium text-sky-600 dark:text-sky-400">
+          <button onClick={() => load()} className="text-sm font-medium text-sky-600 dark:text-sky-400">
             Retry
           </button>
         </div>

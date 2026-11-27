@@ -10,6 +10,7 @@ import { currentMonthRange } from '@/lib/dateRange'
 import DateRangeFilter from '@/components/DateRangeFilter'
 import { Skeleton, SkeletonCard, SkeletonList } from '@/components/Skeleton'
 import { computeFifoCosts } from '@/lib/fifoCost'
+import { useLiveRefresh } from '@/lib/useLiveRefresh'
 import type { LocationStock, VesselUsage } from '@/lib/types'
 
 const VESSEL_COLORS = ['#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#6366f1']
@@ -181,6 +182,16 @@ export default function DashboardPage() {
       setLoading(false)
     }
   }
+
+  // Background refresh from a live update: keeps what's on screen on failure.
+  useLiveRefresh(['deliveries', 'fuel_entries', 'adjustments', 'locations', 'vessels'], () => {
+    fetchDashboardData(supabase)
+      .then((result) => {
+        setData(result)
+        setLoadError(null)
+      })
+      .catch(() => {})
+  })
 
   useEffect(() => {
     let cancelled = false
