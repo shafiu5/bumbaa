@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { ArrowLeft, Plus, X } from 'lucide-react'
+import { ArrowLeft, Plus, Trash2, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { lastNMonthsRange } from '@/lib/dateRange'
 import DateRangeFilter from '@/components/DateRangeFilter'
@@ -48,14 +48,13 @@ export default function VesselDetailPage() {
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const [chartFrom, setChartFrom] = useState(() => lastNMonthsRange(6).from)
   const [chartTo, setChartTo] = useState(() => lastNMonthsRange(6).to)
-
-  useEffect(() => {
-    if (id) load()
-  }, [id])
 
   async function load() {
     setLoading(true)
@@ -111,6 +110,28 @@ export default function VesselDetailPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time data fetch
+    if (id) load()
+  }, [id])
+
+  async function deleteEntry(entryId: string) {
+    setDeleting(true)
+    setDeleteError(null)
+    const { data, error } = await supabase.from('fuel_entries').delete().eq('id', entryId).select('id')
+    setDeleting(false)
+    if (error) {
+      setDeleteError(error.message)
+      return
+    }
+    if (!data || data.length === 0) {
+      setDeleteError('Nothing was deleted — you may not have permission to delete this entry.')
+      return
+    }
+    setConfirmDeleteId(null)
+    load()
   }
 
   async function addEntry(e: FormEvent) {
@@ -294,28 +315,68 @@ export default function VesselDetailPage() {
             {entries.map((e) => {
               const fifo = entryCosts.get(e.id)
               return (
-                <div key={e.id} className="flex items-start justify-between px-4 py-3 text-sm">
-                  <div>
-                    <p>{e.locations?.name ?? '—'}</p>
-                    <p className="text-xs text-gray-400 dark:text-gray-500">
-                      {e.filled_at}
-                      {e.notes ? ` · ${e.notes}` : ''}
-                    </p>
+                <div key={e.id} className="px-4 py-3 text-sm">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p>{e.locations?.name ?? '—'}</p>
+                      <p className="text-xs text-gray-400 dark:text-gray-500">
+                        {e.filled_at}
+                        {e.notes ? ` · ${e.notes}` : ''}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeleteError(null)
+                            setConfirmDeleteId(e.id)
+                          }}
+                          className="inline-flex items-center gap-0.5 text-red-600 dark:text-red-400 ml-2"
+                        >
+                          <Trash2 size={11} strokeWidth={1.75} />
+                          Delete
+                        </button>
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <span className="font-medium">{Number(e.quantity).toLocaleString()} L</span>
+                      <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                        {fifo?.cost != null
+                          ? `≈ ${fifo.cost.toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })} (${fifo.unitCost!.toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}/L)`
+                          : 'No priced deliveries yet'}
+                      </p>
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <span className="font-medium">{Number(e.quantity).toLocaleString()} L</span>
-                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
-                      {fifo?.cost != null
-                        ? `≈ ${fifo.cost.toLocaleString(undefined, {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })} (${fifo.unitCost!.toLocaleString(undefined, {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })}/L)`
-                        : 'No priced deliveries yet'}
-                    </p>
-                  </div>
+                  {confirmDeleteId === e.id && (
+                    <div className="mt-2 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 px-3 py-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs text-red-700 dark:text-red-300">
+                          Delete this fueling? This can&apos;t be undone.
+                        </p>
+                        <div className="flex gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={deleting}
+                            onClick={() => deleteEntry(e.id)}
+                            className="rounded-lg bg-red-600 text-white px-3 py-1 text-xs font-medium disabled:opacity-50"
+                          >
+                            {deleting ? 'Deleting…' : 'Delete'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="rounded-lg border border-gray-300 dark:border-neutral-700 px-3 py-1 text-xs font-medium"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                      {deleteError && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{deleteError}</p>}
+                    </div>
+                  )}
                 </div>
               )
             })}

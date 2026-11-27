@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { ArrowLeft, Pencil, Plus, Sliders, X } from 'lucide-react'
+import { ArrowLeft, Pencil, Plus, Sliders, Trash2, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { stockColorClass } from '@/lib/stock'
 import { currentMonthRange } from '@/lib/dateRange'
@@ -92,6 +92,10 @@ export default function LocationDetailPage() {
   const [editEntryDate, setEditEntryDate] = useState('')
   const [savingEditEntry, setSavingEditEntry] = useState(false)
   const [editEntryError, setEditEntryError] = useState<string | null>(null)
+
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   useEffect(() => {
     if (id) load()
@@ -262,6 +266,33 @@ export default function LocationDetailPage() {
       return
     }
     cancelEditEntry()
+    load()
+  }
+
+  const TABLE_FOR_KIND = {
+    delivery: 'deliveries',
+    dispense: 'fuel_entries',
+    adjustment: 'adjustments',
+  } as const
+
+  async function deleteTransaction(item: { kind: 'delivery' | 'dispense' | 'adjustment'; id: string }) {
+    setDeleting(true)
+    setDeleteError(null)
+    const { data, error } = await supabase
+      .from(TABLE_FOR_KIND[item.kind])
+      .delete()
+      .eq('id', item.id)
+      .select('id')
+    setDeleting(false)
+    if (error) {
+      setDeleteError(error.message)
+      return
+    }
+    if (!data || data.length === 0) {
+      setDeleteError('Nothing was deleted — you may not have permission to delete this entry.')
+      return
+    }
+    setConfirmDeleteKey(null)
     load()
   }
 
@@ -629,6 +660,17 @@ export default function LocationDetailPage() {
                           Edit
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeleteError(null)
+                          setConfirmDeleteKey(`${t.kind}-${t.id}`)
+                        }}
+                        className="inline-flex items-center gap-0.5 text-red-600 dark:text-red-400 ml-2"
+                      >
+                        <Trash2 size={11} strokeWidth={1.75} />
+                        Delete
+                      </button>
                     </p>
                     {t.kind === 'delivery' && editingDeliveryId !== t.id && (
                       <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
@@ -678,6 +720,35 @@ export default function LocationDetailPage() {
                     )}
                   </div>
                 </div>
+
+                {confirmDeleteKey === `${t.kind}-${t.id}` && (
+                  <div className="mt-2 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 px-3 py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs text-red-700 dark:text-red-300">
+                        Delete this {t.kind === 'delivery' ? 'delivery' : t.kind === 'dispense' ? 'fueling' : 'adjustment'}
+                        ? This can&apos;t be undone.
+                      </p>
+                      <div className="flex gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={deleting}
+                          onClick={() => deleteTransaction(t)}
+                          className="rounded-lg bg-red-600 text-white px-3 py-1 text-xs font-medium disabled:opacity-50"
+                        >
+                          {deleting ? 'Deleting…' : 'Delete'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteKey(null)}
+                          className="rounded-lg border border-gray-300 dark:border-neutral-700 px-3 py-1 text-xs font-medium"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                    {deleteError && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{deleteError}</p>}
+                  </div>
+                )}
 
                 {t.kind === 'dispense' && editingEntryId === t.id && (
                   <div className="mt-2 flex items-end gap-2">
