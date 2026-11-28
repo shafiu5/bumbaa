@@ -394,8 +394,16 @@ export default function DashboardPage() {
           </div>
 
           <section>
-            <h2 className="font-semibold mb-2">Fuel used by vessel</h2>
-            <DateRangeFilter from={chartFrom} to={chartTo} onFromChange={setChartFrom} onToChange={setChartTo} />
+            <div className="relative flex items-center justify-between mb-2">
+              <h2 className="font-semibold">Fuel used by vessel</h2>
+              <DateRangeFilter
+                compact
+                from={chartFrom}
+                to={chartTo}
+                onFromChange={setChartFrom}
+                onToChange={setChartTo}
+              />
+            </div>
             {vesselUsageInRange.length === 0 || vesselUsageInRange.every((v) => v.total === 0) ? (
               <p className="text-sm text-gray-400 dark:text-gray-500">No fuel used in this range.</p>
             ) : (
@@ -469,13 +477,16 @@ export default function DashboardPage() {
           </section>
 
           <section>
-            <h2 className="font-semibold mb-2">Recent activity</h2>
-            <DateRangeFilter
-              from={activityFrom}
-              to={activityTo}
-              onFromChange={setActivityFrom}
-              onToChange={setActivityTo}
-            />
+            <div className="relative flex items-center justify-between mb-2">
+              <h2 className="font-semibold">Recent activity</h2>
+              <DateRangeFilter
+                compact
+                from={activityFrom}
+                to={activityTo}
+                onFromChange={setActivityFrom}
+                onToChange={setActivityTo}
+              />
+            </div>
             {filteredActivity.length === 0 ? (
               <p className="text-sm text-gray-400 dark:text-gray-500">
                 {activityFrom || activityTo ? 'No activity in this range.' : 'Nothing logged yet.'}

@@ -233,8 +233,10 @@ export default function VesselDetailPage() {
       </div>
 
       <section>
-        <h2 className="font-semibold mb-2">Usage by month</h2>
-        <DateRangeFilter from={chartFrom} to={chartTo} onFromChange={setChartFrom} onToChange={setChartTo} />
+        <div className="relative flex items-center justify-between mb-2">
+          <h2 className="font-semibold">Usage by month</h2>
+          <DateRangeFilter compact from={chartFrom} to={chartTo} onFromChange={setChartFrom} onToChange={setChartTo} />
+        </div>
         {chartData.length === 0 ? (
           <p className="text-sm text-gray-400 dark:text-gray-500">No fuel logged yet.</p>
         ) : (

@@ -467,8 +467,10 @@ export default function LocationDetailPage() {
       </section>
 
       <section>
-        <h2 className="font-semibold mb-2">Stock over time</h2>
-        <DateRangeFilter from={chartFrom} to={chartTo} onFromChange={setChartFrom} onToChange={setChartTo} />
+        <div className="relative flex items-center justify-between mb-2">
+          <h2 className="font-semibold">Stock over time</h2>
+          <DateRangeFilter compact from={chartFrom} to={chartTo} onFromChange={setChartFrom} onToChange={setChartTo} />
+        </div>
         <div className="grid grid-cols-2 gap-3 mb-3">
           <div className="rounded-2xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-3">
             <p className="text-xs text-gray-500 dark:text-gray-400">Used in this range</p>
